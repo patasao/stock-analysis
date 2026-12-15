@@ -1,6 +1,6 @@
 import streamlit as st
 
-from dashboard import tab_market_regime, tab_multi_stock, tab_overview, tab_technicals
+from dashboard import tab_day_trade, tab_market_regime, tab_multi_stock, tab_overview, tab_technicals
 from dashboard.config_bar import render_config_bar
 
 st.set_page_config(page_title="Stock Analysis Dashboard", layout="wide")
@@ -9,8 +9,8 @@ st.title("📈 Stock Insight Dashboard")
 
 symbol, period, interval, ema_short, ema_long = render_config_bar()
 
-tab1, tab2, tab3, tab4 = st.tabs([
-    "📊 Overview", "🔍 Technicals", "📋 Multi-Stock Analysis", "🌐 Market Regime Assessment"
+tab1, tab2, tab3, tab4, tab5 = st.tabs([
+    "📊 Overview", "🔍 Technicals", "📋 Multi-Stock Analysis", "🌐 Market Regime Assessment", "⚡ Day Trade Signal"
 ])
 
 with tab1:
@@ -24,6 +24,9 @@ with tab3:
 
 with tab4:
     tab_market_regime.render()
+
+with tab5:
+    tab_day_trade.render(symbol)
 
 st.divider()
 st.markdown(
