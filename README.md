@@ -19,15 +19,17 @@ A Streamlit dashboard for technical stock screening, setup scoring, market-regim
 - Historical check of Buy setups showing 20D return, adverse move, stop-hit rate, and target-hit rates.
 - Sector screening across all 11 US S&P 500 sectors and major SET groups.
 - Color-coded technical setup and exit signals, adapting to the active light/dark theme.
+- Day Trade Options Signal: enter what you read off the 5-minute chart (price vs VWAP, highs/lows, RSI now and 30 min ago, SPY/QQQ, entry type, trend since the open) and it scores CALL / PUT / SKIP against a 4-of-5 trend + RSI checklist. An optional prefill reads Yahoo 5-minute bars, which may be delayed.
 
 ## Layout
 
-All configuration (ticker, period, interval, Short/Long EMA Span) lives in one control bar at the top of the page — there is no sidebar. EMA spans are dropdown selects with common periods (5–50 for Short, 20–200 for Long); a fixed EMA 50 always appears too, even if the Long EMA Span dropdown is set elsewhere. Below the config bar, four tabs cover the workflow:
+All configuration (ticker, period, interval, Short/Long EMA Span) lives in one control bar at the top of the page — there is no sidebar. EMA spans are dropdown selects with common periods (5–50 for Short, 20–200 for Long); a fixed EMA 50 always appears too, even if the Long EMA Span dropdown is set elsewhere. Below the config bar, five tabs cover the workflow:
 
 - **📊 Overview** — price snapshot, entry/exit signal at a glance, price chart.
 - **🔍 Technicals** — full indicator/fundamentals/trade-plan/backtest breakdown, buy/sell score checklists, and an interactive multi-indicator chart (defaults to EMAs, RSI, and MACD).
 - **📋 Multi-Stock Analysis** — side-by-side comparison table for a custom ticker list.
 - **🌐 Market Regime Assessment** — major index trend, breadth proxy, volatility, rates, sector rotation, sector screening, and manual event-risk review.
+- **⚡ Day Trade Signal** — input form for short-dated options: scores CALL / PUT / SKIP from intraday trend and RSI, with optional Yahoo 5-minute prefill for the ticker in the top bar.
 
 The default theme is light (`.streamlit/config.toml`); charts and score colors adapt automatically if you switch to Streamlit's dark theme from the settings menu.
 
@@ -43,7 +45,7 @@ streamlit run app.py
 ## Tests
 
 ```bash
-.venv\Scripts\python.exe -m unittest test_analysis_core.py
+.venv\Scripts\python.exe -m unittest test_analysis_core.py test_day_trade_core.py
 ```
 
 ## Project Structure
@@ -51,12 +53,15 @@ streamlit run app.py
 - `app.py` - Thin entrypoint: page config, top configuration bar, tab layout.
 - `analysis_core.py` - Pure indicator, scoring, risk, data-quality, and backtest logic (fully unit-tested, no Streamlit dependency).
 - `test_analysis_core.py` - Unit tests for the reusable analysis engine.
+- `day_trade_core.py` - Pure Day Trade Options Signal scoring and 5-minute bar reads (VWAP, RSI, structure), no Streamlit dependency.
+- `test_day_trade_core.py` - Unit tests for the day-trade signal.
 - `requirements.txt` - Python dependencies.
 - `.streamlit/config.toml` - Native theme configuration.
 - `dashboard/` - Streamlit UI layer, split by responsibility:
   - `config_bar.py` - Renders the top configuration bar (symbol, period, interval, EMA span dropdowns).
   - `data.py` - All `yfinance`-backed fetchers (cached) plus `get_analysis()`, which composes `analysis_core` into a single result dict.
   - `charts.py` - Plotly figure builders (candlestick, multi-indicator, volatility scale). No Streamlit dependency, theme-aware via a `dark` flag.
+  - `tab_day_trade.py` - Day Trade Options Signal input form and result panel.
   - `theme.py` - Detects the active Streamlit light/dark theme for chart styling.
   - `components.py` - Shared UI pieces: the color-coded score banner, condition checklist, and tone-to-color maps.
   - `help_text.py` - Tooltip copy shown throughout the app.

@@ -465,3 +465,17 @@ def load_and_analyze_sp500(tickers):
         except Exception:
             continue
     return results
+
+
+@st.cache_data(ttl=60)  # Intraday bars go stale fast
+def fetch_intraday_5m(symbol):
+    """Regular-session 5-minute bars for the last few days (Yahoo may delay them)."""
+    try:
+        data = yf.download(symbol, period="5d", interval="5m", prepost=False, auto_adjust=False, progress=False)
+        if data.empty:
+            return None
+        if isinstance(data.columns, pd.MultiIndex):
+            data.columns = data.columns.get_level_values(0)
+        return data.dropna(subset=["Open", "High", "Low", "Close"])
+    except Exception:
+        return None
