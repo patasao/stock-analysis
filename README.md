@@ -29,7 +29,9 @@ All configuration (ticker, period, interval, Short/Long EMA Span) lives in one c
 - **🔍 Technicals** — full indicator/fundamentals/trade-plan/backtest breakdown, buy/sell score checklists, and an interactive multi-indicator chart (defaults to EMAs, RSI, and MACD).
 - **📋 Multi-Stock Analysis** — side-by-side comparison table for a custom ticker list.
 - **🌐 Market Regime Assessment** — major index trend, breadth proxy, volatility, rates, sector rotation, sector screening, and manual event-risk review.
-- **⚡ Day Trade Signal** — input form for short-dated options: scores CALL / PUT / SKIP from intraday trend and RSI, with optional Yahoo 5-minute prefill for the ticker in the top bar.
+- **⚡ Day Trade Signal** — input form for short-dated options: fill in the chart readings, then tap **Score signal** to get CALL / PUT / SKIP from intraday trend and RSI. Optional Yahoo 5-minute prefill for the ticker in the top bar.
+
+Tabs load lazily: only the open tab runs and fetches data, and analysis results are cached for an hour, so switching tickers or tabs doesn't recompute every tab.
 
 The default theme is light (`.streamlit/config.toml`); charts and score colors adapt automatically if you switch to Streamlit's dark theme from the settings menu.
 

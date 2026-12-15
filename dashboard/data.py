@@ -36,6 +36,9 @@ def fetch_stock_data(symbol, period="1y", interval="1d"):
         return None
 
 
+# Cached so reruns (any widget change) don't recompute indicators and the
+# 5-year backtest for every ticker shown.
+@st.cache_data(ttl=3600, show_spinner=False)
 def get_analysis(symbol, period, interval, ema_short, ema_long):
     chart_data = fetch_stock_data(symbol, period, interval)
     warmup_data = fetch_stock_data(symbol, "5y", interval)

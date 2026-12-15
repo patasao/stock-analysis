@@ -61,6 +61,7 @@ def _prefill(symbol):
     last = read["last_bar"]
     stamp = last.strftime("%b %d, %H:%M %Z") if hasattr(last, "strftime") else str(last)
     thin = " Under 30 minutes of bars today, so RSI and trend reads are thin." if read["bars_today"] < 7 else ""
+    st.session_state.pop("dt_result", None)  # numbers changed: score again
     st.session_state["dt_status"] = (
         "info",
         f"Filled from Yahoo 5-minute bars, last bar {stamp}. Yahoo intraday data can be delayed, "
@@ -83,12 +84,26 @@ def _checklist(title, score, checks):
         st.markdown(f"{'✅' if ok else '▫️'} {label}")
 
 
+def _score():
+    state = st.session_state
+    return score_day_trade_signal(
+        price=state[_key("price")], vwap=state[_key("vwap")], hold=state[_key("hold")],
+        structure=state[_key("structure")], push=state[_key("push")],
+        rsi_now=state[_key("rsi_now")], rsi_30m=state[_key("rsi_30m")],
+        spy_vwap=state[_key("spy_vwap")], market=state[_key("market")], entry=state[_key("entry")],
+        open_price=state[_key("open_price")], price_30m=state[_key("price_30m")],
+        news_pos=state[_key("news_pos")], news_neg=state[_key("news_neg")],
+    )
+
+
+# A fragment: the Prefill and Score buttons rerun only this tab, not the whole app.
+@st.fragment
 def render(symbol):
     _init_state()
     st.subheader("Day Trade Options Signal")
     st.caption(
         "Read the last 30–60 minutes of the 5-minute chart and enter what you see. "
-        "A side needs 4 of 5 checks; any skip rule overrides both."
+        "Fill in every field, then tap Score signal. A side needs 4 of 5 checks; any skip rule overrides both."
     )
 
     with st.container(border=True):
@@ -96,7 +111,7 @@ def render(symbol):
         c1.markdown(f"Ticker from the top bar: **{symbol or '—'}**")
         c2.button(
             "Prefill from Yahoo 5-min (may be delayed)",
-            on_click=_prefill, args=(symbol,), disabled=not symbol, use_container_width=True,
+            on_click=_prefill, args=(symbol,), disabled=not symbol, width="stretch",
         )
         status = st.session_state.pop("dt_status", None)
         if status:
@@ -105,7 +120,8 @@ def render(symbol):
     form_col, result_col = st.columns([3, 2], gap="medium")
 
     with form_col:
-        with st.container(border=True):
+        # A form: typing doesn't trigger any loading; everything is scored at once on submit.
+        with st.form("dt_form"):
             st.markdown("**Price vs VWAP**")
             a, b, c = st.columns(3)
             _number(a, "Price now", "price", min_value=0.0)
@@ -142,34 +158,40 @@ def render(symbol):
             _number(b, "Negative %", "news_neg", min_value=0.0, max_value=100.0)
             _number(c, "Neutral %", "news_neu", min_value=0.0, max_value=100.0)
             st.caption("Not scored. Net = Positive − Negative; within ±10% counts as neutral.")
+            submitted = st.form_submit_button("Score signal", type="primary", width="stretch")
 
-    state = st.session_state
-    result = score_day_trade_signal(
-        price=state[_key("price")], vwap=state[_key("vwap")], hold=state[_key("hold")],
-        structure=state[_key("structure")], push=state[_key("push")],
-        rsi_now=state[_key("rsi_now")], rsi_30m=state[_key("rsi_30m")],
-        spy_vwap=state[_key("spy_vwap")], market=state[_key("market")], entry=state[_key("entry")],
-        open_price=state[_key("open_price")], price_30m=state[_key("price_30m")],
-        news_pos=state[_key("news_pos")], news_neg=state[_key("news_neg")],
-    )
+    if submitted:
+        st.session_state["dt_result"] = _score()
+    result = st.session_state.get("dt_result")
 
     with result_col:
-        score_banner(result["side"], result["reason"], SIDE_TONE[result["side"]])
-        st.write("")
-        a, b = st.columns(2)
-        with a:
-            _checklist("CALL", result["call_score"], result["call_checks"])
-        with b:
-            _checklist("PUT", result["put_score"], result["put_checks"])
-        for reason in result["skip_reasons"]:
-            st.warning(reason)
-        for note in result["notes"]:
-            st.info(note)
-        news = result["news"]
-        if news:
-            fit = f", which {news['fit']}" if news["fit"] else ""
-            st.caption(f"News: **{news['label']}**, net {news['net']:+.0f}%{fit}. Not part of the score.")
+        if result is None:
+            st.info("Enter the chart readings, then tap **Score signal** to see CALL, PUT or SKIP.")
+        else:
+            _render_result(result)
 
+    _render_rules()
+
+
+def _render_result(result):
+    score_banner(result["side"], result["reason"], SIDE_TONE[result["side"]])
+    st.write("")
+    a, b = st.columns(2)
+    with a:
+        _checklist("CALL", result["call_score"], result["call_checks"])
+    with b:
+        _checklist("PUT", result["put_score"], result["put_checks"])
+    for reason in result["skip_reasons"]:
+        st.warning(reason)
+    for note in result["notes"]:
+        st.info(note)
+    news = result["news"]
+    if news:
+        fit = f", which {news['fit']}" if news["fit"] else ""
+        st.caption(f"News: **{news['label']}**, net {news['net']:+.0f}%{fit}. Not part of the score.")
+
+
+def _render_rules():
     with st.expander("The checklist this tab scores"):
         a, b, c = st.columns(3)
         a.markdown(
