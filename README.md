@@ -19,6 +19,7 @@ A Streamlit dashboard for technical stock screening, setup scoring, market-regim
 - Historical check of Buy setups showing 20D return, adverse move, stop-hit rate, and target-hit rates.
 - Sector screening across all 11 US S&P 500 sectors and major SET groups.
 - Color-coded technical setup and exit signals, adapting to the active light/dark theme.
+- Day Bias: one bullish / bearish / neutral read for the whole session, so a 5-minute data delay doesn't matter. Seven checks vote: daily trend (20/50-day averages), last 2 weeks of highs and lows, daily RSI, the opening gap, price vs yesterday's high/low, price vs today's VWAP, and SPY. A net +3 favors CALLS, -3 favors PUTS, anything in between says skip. Before the open it plans the next session from the 4 daily checks. It explains the result in plain words, with the levels that would change it.
 - Day Trade Options Signal: enter what you read off the 5-minute chart (price vs VWAP, highs/lows, RSI now and 30 min ago, SPY/QQQ, entry type, trend since the open) and it scores CALL / PUT / SKIP against a 4-of-5 trend + RSI checklist. An optional prefill reads Yahoo 5-minute bars, which may be delayed.
 - Signal Backtest: replays the Day Trade Signal on every 5-minute bar of about the last 60 trading days (Yahoo's limit for 5-minute data), buys an option the bar after each CALL / PUT, and sells at a take-profit %, stop-loss %, max hold time or the close. Option prices are estimated with Black-Scholes from the stock move, an IV you set and time to expiry, with a spread cost and fees; they are not real option quotes.
 
@@ -30,7 +31,7 @@ All configuration (ticker, period, interval, Short/Long EMA Span) lives in one c
 - **🔍 Technicals** — full indicator/fundamentals/trade-plan/backtest breakdown, buy/sell score checklists, and an interactive multi-indicator chart (defaults to EMAs, RSI, and MACD).
 - **📋 Multi-Stock Analysis** — side-by-side comparison table for a custom ticker list.
 - **🌐 Market Regime Assessment** — major index trend, breadth proxy, volatility, rates, sector rotation, sector screening, and manual event-risk review.
-- **⚡ Day Trade Signal** — input form for short-dated options: fill in the chart readings, then tap **Score signal** to get CALL / PUT / SKIP from intraday trend and RSI. Optional Yahoo 5-minute prefill for the ticker in the top bar.
+- **⚡ Day Trade Signal** — tap **Get day bias** first to see whether today favors calls, puts or neither. Below it, the 5-minute input form times the entry and flags a signal that goes against the day bias. The 5-minute form is for short-dated options: fill in the chart readings, then tap **Score signal** to get CALL / PUT / SKIP from intraday trend and RSI. Optional Yahoo 5-minute prefill for the ticker in the top bar.
 - **🧪 Signal Backtest** — tap **Run backtest** to test the Day Trade Signal checklist on the ticker in the top bar over ~60 days: win rate, total P/L per contract, worst drawdown, how often the stock moved the signal's way, and every trade. Runs only when you tap the button, and results are cached for an hour.
 
 Tabs load lazily: only the open tab runs and fetches data, and analysis results are cached for an hour, so switching tickers or tabs doesn't recompute every tab.

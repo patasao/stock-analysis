@@ -1,5 +1,7 @@
+import pandas as pd
 import streamlit as st
 
+from day_bias_core import BIAS_TONE, bias_fit, day_bias
 from day_trade_core import (
     ENTRY_OPTIONS,
     HOLD_OPTIONS,
@@ -12,7 +14,7 @@ from day_trade_core import (
     score_day_trade_signal,
 )
 from dashboard.components import score_banner
-from dashboard.data import fetch_intraday_5m
+from dashboard.data import fetch_daily_bars, fetch_intraday_5m
 
 SIDE_TONE = {"CALL": "bullish_strong", "PUT": "bearish", "SKIP": "neutral"}
 
@@ -96,14 +98,87 @@ def _score():
     )
 
 
-# A fragment: the Prefill and Score buttons rerun only this tab, not the whole app.
+def _get_bias(symbol):
+    """Button callback: score the day bias from daily + 5-minute bars (all cached)."""
+    result = day_bias(
+        fetch_daily_bars(symbol), fetch_intraday_5m(symbol),
+        fetch_daily_bars("SPY"), fetch_intraday_5m("SPY"),
+        now=pd.Timestamp.now(tz="America/New_York"),
+    )
+    if result is None:
+        st.session_state.pop("dt_bias", None)
+        st.session_state["dt_bias_error"] = f"Not enough daily data came back for {symbol} from Yahoo."
+        return
+    result["symbol"] = symbol
+    st.session_state["dt_bias"] = result
+
+
+def _md(text):
+    """Escape $ so Streamlit markdown doesn't read dollar amounts as math."""
+    return text.replace("$", "\\$")
+
+
+def _render_bias(symbol):
+    st.subheader("Day Bias: which side to trade today")
+    st.caption(
+        "One read for the whole session, from daily charts, yesterday's levels, the open and the market. "
+        "It changes slowly, so a 5-minute data delay doesn't matter here. Decide the side with this; "
+        "use the 5-minute signal further down only to time the entry."
+    )
+    c1, c2 = st.columns([3, 2], vertical_alignment="bottom")
+    c1.markdown(f"Ticker from the top bar: **{symbol or '—'}**")
+    c2.button("Get day bias", type="primary", on_click=_get_bias, args=(symbol,), disabled=not symbol, width="stretch")
+
+    error = st.session_state.pop("dt_bias_error", None)
+    if error:
+        st.error(error)
+    bias = st.session_state.get("dt_bias")
+    if not bias:
+        st.info("Tap **Get day bias** once after the open (10:00 ET or later is best) to see if today favors calls, puts or neither.")
+        return
+    if bias.get("symbol") != symbol:
+        st.warning(f"This bias is for **{bias.get('symbol')}**. Tap Get day bias for {symbol}.")
+
+    left, right = st.columns([2, 3], gap="medium")
+    with left:
+        need = bias["need"]
+        score_banner(
+            bias["headline"],
+            f"Net score {bias['score']:+d} of {len(bias['checks'])} checks (±{need} needed for a lean)",
+            BIAS_TONE[bias["bias"]],
+        )
+        st.write("")
+        st.markdown(bias["plain"])
+        st.markdown(_md(f"**What would change it:** {bias['flip']}"))
+        lv = bias["levels"]
+        st.markdown(_md(
+            f"**Levels to watch:** yesterday's high ${lv['prev_high']:,.2f} · low ${lv['prev_low']:,.2f} · "
+            f"close ${lv['prev_close']:,.2f}" + (f" · today's VWAP ${bias['vwap']:,.2f}" if bias.get("vwap") else "")
+        ))
+        for caution in bias["cautions"]:
+            st.warning(_md(caution))
+    with right:
+        icon = {1: "🟢", -1: "🔴", 0: "⚪"}
+        for check in bias["checks"]:
+            st.markdown(_md(f"{icon[check['vote']]} **{check['label']}** · {check['detail']}"))
+        last = bias.get("last_bar")
+        stamp = last.strftime("%b %d, %H:%M ET") if hasattr(last, "strftime") else str(bias["session_day"])
+        when = "Live session" if bias["live"] else "Before the next session"
+        st.caption(f"🟢 bullish · 🔴 bearish · ⚪ no lean. {when}; data through {stamp} (Yahoo, may be delayed).")
+
+
+# A fragment: the buttons rerun only this tab, not the whole app.
 @st.fragment
 def render(symbol):
     _init_state()
-    st.subheader("Day Trade Options Signal")
+    with st.container(border=True):
+        _render_bias(symbol)
+
+    st.subheader("5-minute entry timing (optional)")
     st.caption(
         "Read the last 30–60 minutes of the 5-minute chart and enter what you see. "
-        "Fill in every field, then tap Score signal. A side needs 4 of 5 checks; any skip rule overrides both."
+        "Fill in every field, then tap Score signal. A side needs 4 of 5 checks; any skip rule overrides both. "
+        "Take only signals on the day bias's side."
     )
 
     with st.container(border=True):
@@ -176,6 +251,14 @@ def render(symbol):
 def _render_result(result):
     score_banner(result["side"], result["reason"], SIDE_TONE[result["side"]])
     st.write("")
+    bias = st.session_state.get("dt_bias")
+    fit = bias_fit(bias, result["side"])
+    if fit == "agrees":
+        st.success(f"Matches the day bias ({bias['bias'].lower()}).")
+    elif fit == "against":
+        st.error(f"Goes against the day bias ({bias['bias'].lower()}). Skip this one.")
+    elif fit == "neutral":
+        st.warning("The day bias is neutral, so this signal has no daily backing. Trade small or skip.")
     a, b = st.columns(2)
     with a:
         _checklist("CALL", result["call_score"], result["call_checks"])
