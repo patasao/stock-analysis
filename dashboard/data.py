@@ -499,3 +499,17 @@ def fetch_intraday_5m_history(symbol):
         return data
     except Exception:
         return None
+
+
+@st.cache_data(ttl=900, show_spinner=False)  # Short TTL so yesterday's final bar shows up soon after the close
+def fetch_daily_bars(symbol):
+    """About a year of daily bars for the Day Bias (regular session)."""
+    try:
+        data = yf.download(symbol, period="1y", interval="1d", auto_adjust=False, progress=False)
+        if data.empty:
+            return None
+        if isinstance(data.columns, pd.MultiIndex):
+            data.columns = data.columns.get_level_values(0)
+        return data.dropna(subset=["Open", "High", "Low", "Close"])
+    except Exception:
+        return None
