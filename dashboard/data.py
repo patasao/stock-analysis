@@ -482,3 +482,20 @@ def fetch_intraday_5m(symbol):
         return data.dropna(subset=["Open", "High", "Low", "Close"])
     except Exception:
         return None
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def fetch_intraday_5m_history(symbol):
+    """Regular-session 5-minute bars for about the last 60 days, Yahoo's limit for 5-minute data."""
+    try:
+        data = yf.download(symbol, period="60d", interval="5m", prepost=False, auto_adjust=False, progress=False)
+        if data.empty:
+            return None
+        if isinstance(data.columns, pd.MultiIndex):
+            data.columns = data.columns.get_level_values(0)
+        data = data.dropna(subset=["Open", "High", "Low", "Close"])
+        if data.index.tz is not None:
+            data.index = data.index.tz_convert("America/New_York")
+        return data
+    except Exception:
+        return None

@@ -20,16 +20,18 @@ A Streamlit dashboard for technical stock screening, setup scoring, market-regim
 - Sector screening across all 11 US S&P 500 sectors and major SET groups.
 - Color-coded technical setup and exit signals, adapting to the active light/dark theme.
 - Day Trade Options Signal: enter what you read off the 5-minute chart (price vs VWAP, highs/lows, RSI now and 30 min ago, SPY/QQQ, entry type, trend since the open) and it scores CALL / PUT / SKIP against a 4-of-5 trend + RSI checklist. An optional prefill reads Yahoo 5-minute bars, which may be delayed.
+- Signal Backtest: replays the Day Trade Signal on every 5-minute bar of about the last 60 trading days (Yahoo's limit for 5-minute data), buys an option the bar after each CALL / PUT, and sells at a take-profit %, stop-loss %, max hold time or the close. Option prices are estimated with Black-Scholes from the stock move, an IV you set and time to expiry, with a spread cost and fees; they are not real option quotes.
 
 ## Layout
 
-All configuration (ticker, period, interval, Short/Long EMA Span) lives in one control bar at the top of the page — there is no sidebar. EMA spans are dropdown selects with common periods (5–50 for Short, 20–200 for Long); a fixed EMA 50 always appears too, even if the Long EMA Span dropdown is set elsewhere. Below the config bar, five tabs cover the workflow:
+All configuration (ticker, period, interval, Short/Long EMA Span) lives in one control bar at the top of the page — there is no sidebar. EMA spans are dropdown selects with common periods (5–50 for Short, 20–200 for Long); a fixed EMA 50 always appears too, even if the Long EMA Span dropdown is set elsewhere. Below the config bar, six tabs cover the workflow:
 
 - **📊 Overview** — price snapshot, entry/exit signal at a glance, price chart.
 - **🔍 Technicals** — full indicator/fundamentals/trade-plan/backtest breakdown, buy/sell score checklists, and an interactive multi-indicator chart (defaults to EMAs, RSI, and MACD).
 - **📋 Multi-Stock Analysis** — side-by-side comparison table for a custom ticker list.
 - **🌐 Market Regime Assessment** — major index trend, breadth proxy, volatility, rates, sector rotation, sector screening, and manual event-risk review.
 - **⚡ Day Trade Signal** — input form for short-dated options: fill in the chart readings, then tap **Score signal** to get CALL / PUT / SKIP from intraday trend and RSI. Optional Yahoo 5-minute prefill for the ticker in the top bar.
+- **🧪 Signal Backtest** — tap **Run backtest** to test the Day Trade Signal checklist on the ticker in the top bar over ~60 days: win rate, total P/L per contract, worst drawdown, how often the stock moved the signal's way, and every trade. Runs only when you tap the button, and results are cached for an hour.
 
 Tabs load lazily: only the open tab runs and fetches data, and analysis results are cached for an hour, so switching tickers or tabs doesn't recompute every tab.
 
@@ -47,7 +49,7 @@ streamlit run app.py
 ## Tests
 
 ```bash
-.venv\Scripts\python.exe -m unittest test_analysis_core.py test_day_trade_core.py
+.venv\Scripts\python.exe -m unittest test_analysis_core.py test_day_trade_core.py test_day_trade_backtest.py
 ```
 
 ## Project Structure
@@ -57,6 +59,8 @@ streamlit run app.py
 - `test_analysis_core.py` - Unit tests for the reusable analysis engine.
 - `day_trade_core.py` - Pure Day Trade Options Signal scoring and 5-minute bar reads (VWAP, RSI, structure), no Streamlit dependency.
 - `test_day_trade_core.py` - Unit tests for the day-trade signal.
+- `day_trade_backtest.py` - Replays the day-trade signal on historical 5-minute bars and estimates option P/L (Black-Scholes), no Streamlit dependency.
+- `test_day_trade_backtest.py` - Unit tests for the backtest, including a bar-by-bar check that its chart reads match the Prefill reads.
 - `requirements.txt` - Python dependencies.
 - `.streamlit/config.toml` - Native theme configuration.
 - `dashboard/` - Streamlit UI layer, split by responsibility:
