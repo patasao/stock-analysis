@@ -9,6 +9,7 @@ from day_trade_backtest import (
     bs_price,
     read_all_bars,
     run_backtest,
+    simulate_share_trades,
     simulate_trades,
     summarize,
     verdict,
@@ -174,6 +175,61 @@ class RunBacktestTests(unittest.TestCase):
 
     def test_empty_input(self):
         self.assertEqual(run_backtest(None)["trades"], [])
+
+
+class SimulateShareTradesTests(unittest.TestCase):
+    NO_COSTS = dict(slippage=0.0, fee_per_trade=0.0, capital_per_trade=10_000)
+
+    def test_call_buys_shares_and_hits_take_profit(self):
+        df = trending_day(0.1)
+        t = simulate_share_trades(df, forced_signals(df, {10: "CALL"}), take_profit=0.01, **self.NO_COSTS)[0]
+        self.assertEqual(t["side"], "LONG")
+        self.assertEqual(t["entry_time"], "10:25")
+        self.assertEqual(t["exit_reason"], "TP")
+        entry = float(df["Open"].iat[11])
+        self.assertAlmostEqual(t["exit"], round(entry * 1.01, 2), places=2)
+        self.assertAlmostEqual(t["pnl"], t["shares"] * entry * 0.01, delta=1)
+
+    def test_put_sells_short_and_profits_in_a_downtrend(self):
+        df = trending_day(-0.1)
+        t = simulate_share_trades(df, forced_signals(df, {10: "PUT"}), take_profit=0.01, **self.NO_COSTS)[0]
+        self.assertEqual(t["side"], "SHORT")
+        self.assertEqual(t["exit_reason"], "TP")
+        self.assertGreater(t["pnl"], 0)
+        self.assertGreater(t["return_pct"], 0)
+
+    def test_short_in_an_uptrend_hits_stop(self):
+        df = trending_day(0.1)
+        t = simulate_share_trades(df, forced_signals(df, {10: "PUT"}), stop_loss=0.005, **self.NO_COSTS)[0]
+        self.assertEqual(t["exit_reason"], "SL")
+        self.assertLess(t["pnl"], 0)
+
+    def test_longs_only_skips_puts(self):
+        df = trending_day(-0.1)
+        self.assertEqual(simulate_share_trades(df, forced_signals(df, {10: "PUT"}), puts_as="skip"), [])
+
+    def test_flat_day_exits_on_time_and_costs_cut_pnl(self):
+        df = trending_day(0.0)
+        sig = forced_signals(df, {10: "CALL"})
+        free = simulate_share_trades(df, sig, max_hold_bars=6, **self.NO_COSTS)[0]
+        self.assertEqual(free["exit_reason"], "Time")
+        self.assertEqual(free["bars_held"], 6)
+        self.assertAlmostEqual(free["pnl"], 0.0, delta=0.01)
+        paid = simulate_share_trades(df, sig, max_hold_bars=6, slippage=0.001, fee_per_trade=1.0)[0]
+        self.assertLess(paid["pnl"], -1.9)
+
+    def test_entry_rules_match_option_backtest(self):
+        df = trending_day(0.0)
+        self.assertEqual(simulate_share_trades(df, forced_signals(df, {3: "CALL", 73: "CALL"})), [])
+        signals = forced_signals(df, {10: "CALL", 20: "CALL", 30: "CALL"})
+        self.assertEqual(len(simulate_share_trades(df, signals, max_hold_bars=2, max_trades_per_day=2)), 2)
+
+    def test_summary_and_run_backtest_with_shares(self):
+        df = random_days(days=4, seed=3)
+        out = run_backtest(df, instrument="shares")
+        if out["trades"]:
+            self.assertIn("avg_cost", out["summary"])
+            self.assertTrue(set(out["summary"]["by_side"]) <= {"LONG", "SHORT"})
 
 
 if __name__ == "__main__":

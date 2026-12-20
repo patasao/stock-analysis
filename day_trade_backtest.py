@@ -304,6 +304,111 @@ def simulate_trades(df, signals, **settings):
     return trades
 
 
+SHARE_DEFAULTS = dict(
+    take_profit=0.010,    # +1.0% stock move
+    stop_loss=0.005,      # -0.5% stock move
+    max_hold_bars=12,     # 60 minutes
+    max_trades_per_day=3,
+    puts_as="short",      # "short": a PUT signal sells the stock short; "skip": longs only
+    capital_per_trade=10_000.0,
+    slippage=0.0002,      # 0.02% worse fill each way
+    fee_per_trade=0.0,    # $ per order
+)
+
+
+def simulate_share_trades(df, signals, **settings):
+    """Trade the signals with the stock itself: CALL buys shares, PUT sells short (or is skipped).
+
+    Same entry rules as simulate_trades (next bar's open, not in the first or
+    last 30 minutes, one at a time, a daily cap); exits at a take-profit or
+    stop-loss % of the stock price, the max hold, or the last bar of the day.
+    """
+    cfg = {**SHARE_DEFAULTS, **settings}
+    df = df.loc[signals.index]
+    trades = []
+    stamps = list(df.index)
+    days = _session_ids(df.index)
+    per_day = {}
+    i, n = 0, len(stamps)
+    while i < n - 1:
+        side = signals["side"].iat[i]
+        ts = stamps[i]
+        tradable = (
+            (side == "CALL" or (side == "PUT" and cfg["puts_as"] == "short"))
+            and signals["bars_today"].iat[i] > BARS_30_MIN
+            and ts.time() < LAST_ENTRY
+            and days[i + 1] == days[i]
+            and per_day.get(days[i], 0) < cfg["max_trades_per_day"]
+        )
+        if not tradable:
+            i += 1
+            continue
+
+        sign = 1 if side == "CALL" else -1
+        entry_i = i + 1
+        entry_ts = stamps[entry_i]
+        open0 = float(df["Open"].iat[entry_i])
+        paid = open0 * (1 + sign * cfg["slippage"])  # long pays more, short receives less
+        shares = math.floor(cfg["capital_per_trade"] / paid)
+        if shares < 1:
+            i += 1
+            continue
+        tp_level = paid * (1 + sign * cfg["take_profit"])
+        sl_level = paid * (1 - sign * cfg["stop_loss"])
+
+        best = worst = 0.0
+        exit_i, exit_px, reason = None, None, None
+        j = entry_i
+        while True:
+            o, hi, lo, close = (float(df[c].iat[j]) for c in ("Open", "High", "Low", "Close"))
+            good, bad = (hi, lo) if sign > 0 else (lo, hi)
+            best = max(best, sign * (good / paid - 1))
+            worst = min(worst, sign * (bad / paid - 1))
+            last_of_day = j + 1 >= n or days[j + 1] != days[j]
+            hit_sl = bad <= sl_level if sign > 0 else bad >= sl_level
+            hit_tp = good >= tp_level if sign > 0 else good <= tp_level
+            if hit_sl:  # if both hit in one bar, assume the stop came first
+                gapped = o <= sl_level if sign > 0 else o >= sl_level
+                exit_i, exit_px, reason = j, o if gapped and j > entry_i else sl_level, "SL"
+            elif hit_tp:
+                gapped = o >= tp_level if sign > 0 else o <= tp_level
+                exit_i, exit_px, reason = j, o if gapped and j > entry_i else tp_level, "TP"
+            elif last_of_day:
+                exit_i, exit_px, reason = j, close, "End of day"
+            elif j - entry_i + 1 >= cfg["max_hold_bars"]:
+                exit_i, exit_px, reason = j, close, "Time"
+            if exit_i is not None:
+                break
+            j += 1
+
+        per_day[days[i]] = per_day.get(days[i], 0) + 1
+        got = exit_px * (1 - sign * cfg["slippage"])
+        pnl = sign * shares * (got - paid) - 2 * cfg["fee_per_trade"]
+        trades.append({
+            "date": entry_ts.date(),
+            "entry_time": entry_ts.strftime("%H:%M"),
+            "exit_time": (stamps[exit_i] + pd.Timedelta(minutes=5)).strftime("%H:%M"),
+            "side": "LONG" if sign > 0 else "SHORT",
+            "signal": side,
+            "call_score": int(signals["call_score"].iat[i]),
+            "put_score": int(signals["put_score"].iat[i]),
+            "rsi": None if pd.isna(signals["rsi_now"].iat[i]) else round(float(signals["rsi_now"].iat[i]), 1),
+            "shares": shares,
+            "entry": round(paid, 2),
+            "exit": round(got, 2),
+            "exit_reason": reason,
+            "return_pct": sign * (got / paid - 1),
+            "pnl": round(pnl, 2),
+            "cost": shares * paid,
+            "stock_move_pct": sign * (float(df["Close"].iat[exit_i]) / open0 - 1),
+            "best_pct": best,
+            "worst_pct": worst,
+            "bars_held": exit_i - entry_i + 1,
+        })
+        i = exit_i + 1
+    return trades
+
+
 def summarize(trades):
     """Headline numbers for a list of trades (empty dict when there are none)."""
     if not trades:
@@ -327,18 +432,23 @@ def summarize(trades):
         "profit_factor": float(gross_win / gross_loss) if gross_loss > 0 else math.inf,
         "max_drawdown": float((equity - equity.cummax()).min()),
         "stock_right_rate": float((t["stock_move_pct"] > 0).mean()),
-        "avg_cost": float(t["premium_in"].mean() * 100),
+        "avg_cost": float(t["premium_in"].mean() * 100) if "premium_in" in t else float(t["cost"].mean()),
         "exit_reasons": t["exit_reason"].value_counts().to_dict(),
         "by_side": by_side,
     }
 
 
-def run_backtest(df, spy=None, qqq=None, **settings):
-    """Score every bar, trade the signals, and summarize. df: 5-min OHLCV, oldest first."""
+def run_backtest(df, spy=None, qqq=None, instrument="option", **settings):
+    """Score every bar, trade the signals, and summarize. df: 5-min OHLCV, oldest first.
+
+    instrument "option" buys calls and puts (simulate_trades); "shares" trades
+    the stock itself (simulate_share_trades).
+    """
     if df is None or df.empty:
         return {"signals": None, "trades": [], "summary": {}}
     signals = score_all_bars(df, spy, qqq)
-    trades = simulate_trades(df, signals, **settings)
+    simulate = simulate_share_trades if instrument == "shares" else simulate_trades
+    trades = simulate(df, signals, **settings)
     return {"signals": signals, "trades": trades, "summary": summarize(trades)}
 
 

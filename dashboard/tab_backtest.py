@@ -1,10 +1,11 @@
 import streamlit as st
 
-from dashboard import tab_backtest_options, tab_backtest_stock
+from dashboard import tab_backtest_day_shares, tab_backtest_options, tab_backtest_stock
 
 VIEWS = {
-    "stock": "📈 Stock trades · swing Buy setup",
-    "options": "⚡ Option trades · Day Trade Signal",
+    "stock": "📈 Swing trades · shares",
+    "day_shares": "📊 Day trades · shares",
+    "options": "⚡ Day trades · options",
 }
 
 
@@ -19,5 +20,7 @@ def render(symbol, ema_short, ema_long):
                                 label_visibility="collapsed", width="stretch") or "stock"
     if view == "stock":
         tab_backtest_stock.render(symbol, ema_short, ema_long)
+    elif view == "day_shares":
+        tab_backtest_day_shares.render(symbol)
     else:
         tab_backtest_options.render(symbol)
