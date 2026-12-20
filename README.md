@@ -37,10 +37,11 @@ All configuration (ticker, period, interval, Short/Long EMA Span) lives in one c
 - **🎯 Options** — two views, switched with the buttons at the top of the tab:
   - **⚡ Day Trade Signal** — tap **Get day bias** first to see whether today favors calls, puts or neither. Below it, the 5-minute input form times the entry and flags a signal that goes against the day bias. The 5-minute form is for short-dated options: fill in the chart readings, then tap **Score signal** to get CALL / PUT / SKIP from intraday trend and RSI. Optional Yahoo 5-minute prefill for the ticker in the top bar.
   - **🧮 Strategy Studio** — pick a strategy, set the stock price (or tap **Use last close** for the ticker in the top bar), IV and days to expiry, then edit the legs table. Use the scenario sliders for price, days from today and IV change, and open **Compare strategies** to overlay up to four others.
-- **🧪 Backtest** — three views:
-  - **📈 Swing trades · shares** — tap **Run stock backtest** to test the Technicals Buy setup as share trades on the ticker in the top bar over about 5 years of daily bars. The first run for a ticker checks the rules on every day; after that, changing only the trade settings is quick.
-  - **📊 Day trades · shares** — tap **Run share backtest** to test the Day Trade Signal with the stock itself: a CALL buys shares and a PUT sells short (or is skipped for longs only), with take profit and stop loss as a % of the stock price, a max hold, and no overnight holds.
-  - **⚡ Day trades · options** — tap **Run backtest** to test the Day Trade Signal checklist on the ticker in the top bar over ~60 days: win rate, total P/L per contract, worst drawdown, how often the stock moved the signal's way, and every trade. Runs only when you tap the button, and results are cached for an hour.
+- **🧪 Backtest** — two views:
+  - **📈 Shares** — pick a trade style:
+    - **Swing** — tap **Run swing backtest** to test the Technicals Buy setup as share trades on the ticker in the top bar over about 5 years of daily bars. The first run for a ticker checks the rules on every day; after that, changing only the trade settings is quick.
+    - **Day trade** — tap **Run day-trade backtest** to test the Day Trade Signal with the stock itself: a CALL buys shares and a PUT sells short (or is skipped for longs only), with take profit and stop loss as a % of the stock price, a max hold, and no overnight holds.
+  - **⚡ Options** — tap **Run backtest** to test the Day Trade Signal checklist on the ticker in the top bar over ~60 days: win rate, total P/L per contract, worst drawdown, how often the stock moved the signal's way, and every trade. Runs only when you tap the button, and results are cached for an hour.
 
 Tabs load lazily: only the open tab runs and fetches data, and analysis results are cached for an hour, so switching tickers or tabs doesn't recompute every tab.
 

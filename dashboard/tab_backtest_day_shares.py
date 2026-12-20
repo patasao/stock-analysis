@@ -2,7 +2,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from dashboard.components import score_banner
+from dashboard.components import init_widget_state, score_banner
 from dashboard.data import fetch_intraday_5m_history
 from dashboard.plotly_display import show_chart
 from dashboard.theme import is_dark_theme
@@ -34,23 +34,28 @@ def render(symbol):
         "price), the time limit, or the close. No overnight holds."
     )
 
-    cfg = {**SHARE_DEFAULTS, **st.session_state.get("bt_shares_settings", {})}
+    d0 = SHARE_DEFAULTS
+    init_widget_state({
+        "bt_ds_tp": d0["take_profit"] * 100, "bt_ds_sl": d0["stop_loss"] * 100,
+        "bt_ds_hold": d0["max_hold_bars"] * 5, "bt_ds_per_day": d0["max_trades_per_day"], "bt_ds_puts": d0["puts_as"],
+        "bt_ds_capital": int(d0["capital_per_trade"]), "bt_ds_slip": d0["slippage"] * 100,
+        "bt_ds_fee": float(d0["fee_per_trade"]),
+    })
     with st.form("bt_shares_form"):
         st.markdown(f"Ticker from the top bar: **{symbol or '—'}**")
         a, b, c, d = st.columns(4)
-        tp = a.number_input("Take profit, % of price", 0.1, 20.0, cfg["take_profit"] * 100, step=0.1, format="%.1f")
-        sl = b.number_input("Stop loss, % of price", 0.1, 20.0, cfg["stop_loss"] * 100, step=0.1, format="%.1f")
-        hold = c.number_input("Max hold, minutes", 5, 390, cfg["max_hold_bars"] * 5, step=5)
-        per_day = d.number_input("Max trades a day", 1, 20, cfg["max_trades_per_day"])
+        tp = a.number_input("Take profit, % of price", 0.1, 20.0, step=0.1, format="%.1f", key="bt_ds_tp")
+        sl = b.number_input("Stop loss, % of price", 0.1, 20.0, step=0.1, format="%.1f", key="bt_ds_sl")
+        hold = c.number_input("Max hold, minutes", 5, 390, step=5, key="bt_ds_hold")
+        per_day = d.number_input("Max trades a day", 1, 20, key="bt_ds_per_day")
         a, b, c, d = st.columns(4)
-        puts = a.selectbox("PUT signals", list(PUTS_OPTIONS), list(PUTS_OPTIONS).index(cfg["puts_as"]),
-                           format_func=PUTS_OPTIONS.get,
+        puts = a.selectbox("PUT signals", list(PUTS_OPTIONS), format_func=PUTS_OPTIONS.get, key="bt_ds_puts",
                            help="Short selling needs a margin account and shares available to borrow.")
-        capital = b.number_input("Dollars per trade", 100, 10_000_000, int(cfg["capital_per_trade"]), step=1000)
-        slip = c.number_input("Slippage, % each way", 0.0, 2.0, cfg["slippage"] * 100, step=0.01, format="%.2f",
+        capital = b.number_input("Dollars per trade", 100, 10_000_000, step=1000, key="bt_ds_capital")
+        slip = c.number_input("Slippage, % each way", 0.0, 2.0, step=0.01, format="%.2f", key="bt_ds_slip",
                               help="How much worse than the bar's price you fill, buying and selling.")
-        fee = d.number_input("Commission per order, $", 0.0, 100.0, float(cfg["fee_per_trade"]), step=0.5)
-        run = st.form_submit_button("Run share backtest", type="primary", width="stretch", disabled=not symbol)
+        fee = d.number_input("Commission per order, $", 0.0, 100.0, step=0.5, key="bt_ds_fee")
+        run = st.form_submit_button("Run day-trade backtest", type="primary", width="stretch", disabled=not symbol)
 
     if run:
         settings = dict(
@@ -58,14 +63,13 @@ def render(symbol):
             max_trades_per_day=int(per_day), puts_as=puts, capital_per_trade=float(capital),
             slippage=slip / 100, fee_per_trade=float(fee),
         )
-        st.session_state["bt_shares_settings"] = settings
         with st.spinner(f"Downloading 60 days of 5-minute bars for {symbol}, SPY and QQQ, then replaying the signal…"):
             out = _run(symbol, tuple(sorted(settings.items())))
         st.session_state["bt_shares_result"] = (symbol, out)
 
     saved = st.session_state.get("bt_shares_result")
     if not saved:
-        st.info("Pick your settings and tap **Run share backtest**. It takes a few seconds the first time for a ticker.")
+        st.info("Pick your settings and tap **Run day-trade backtest**. It takes a few seconds the first time for a ticker.")
         _render_explainer()
         return
     ran_symbol, out = saved
@@ -144,7 +148,7 @@ def _render_explainer():
     with st.expander("How this test works, and what it can't tell you"):
         st.markdown(
             "**What it does**\n"
-            "1. It scores every 5-minute bar exactly like the Day trades · options view (same reads, same Entry stand-in).\n"
+            "1. It scores every 5-minute bar exactly like the Options view (same reads, same Entry stand-in).\n"
             "2. On a CALL it **buys shares** at the next bar's open; on a PUT it **sells short** there, or skips it "
             "if you pick longs only. One trade at a time, none in the first or last 30 minutes.\n"
             "3. It sells at your take profit or stop loss, measured as a % move of the stock, at the max hold, or at "
@@ -152,6 +156,6 @@ def _render_explainer():
             "**What it can't tell you**\n"
             "- Fills inside a fast bar. A stop can slip past its level more than the slippage setting.\n"
             "- Short-selling costs. Borrow fees and hard-to-borrow stocks aren't modeled.\n"
-            "- The future. 60 days is one market mood. Compare with the Day trades · options view on the same settings "
+            "- The future. 60 days is one market mood. Compare with the Options view on the same settings "
             "to see whether options' leverage helps or hurts this signal."
         )

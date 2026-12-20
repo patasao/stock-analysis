@@ -2,7 +2,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from dashboard.components import score_banner
+from dashboard.components import init_widget_state, score_banner
 from dashboard.data import get_daily_backtest_data
 from dashboard.plotly_display import show_chart
 from dashboard.theme import is_dark_theme
@@ -27,29 +27,31 @@ def render(symbol, ema_short, ema_long):
         "exits at the setup's own stop or targets, your time limit, or the end of the data. One position at a time."
     )
 
-    cfg = {**DEFAULTS, **st.session_state.get("bt_stock_settings", {})}
+    init_widget_state({
+        "bt_sw_target": DEFAULTS["target"], "bt_sw_window": DEFAULTS["entry_window_days"],
+        "bt_sw_hold": DEFAULTS["max_hold_days"], "bt_sw_capital": int(DEFAULTS["capital_per_trade"]),
+        "bt_sw_slip": DEFAULTS["slippage"] * 100, "bt_sw_fee": float(DEFAULTS["fee_per_trade"]),
+    })
     with st.form("bt_stock_form"):
         st.markdown(f"Ticker from the top bar: **{symbol or '—'}** · EMA spans {ema_short} / {ema_long}")
         a, b, c = st.columns(3)
-        target = a.selectbox("Take profit at", list(TARGETS), list(TARGETS).index(cfg["target"]),
-                             format_func=TARGETS.get,
+        target = a.selectbox("Take profit at", list(TARGETS), format_func=TARGETS.get, key="bt_sw_target",
                              help="The half-and-half option moves the stop on the rest to your entry price after TP1.")
-        window = b.selectbox("Buy order good for", list(WINDOW_OPTIONS),
-                             list(WINDOW_OPTIONS).index(cfg["entry_window_days"]), format_func=WINDOW_OPTIONS.get,
+        window = b.selectbox("Buy order good for", list(WINDOW_OPTIONS), format_func=WINDOW_OPTIONS.get,
+                             key="bt_sw_window",
                              help="How many days the limit order waits for price to come back to the entry.")
-        hold = c.number_input("Max hold, trading days", 1, 250, int(cfg["max_hold_days"]), step=1,
+        hold = c.number_input("Max hold, trading days", 1, 250, step=1, key="bt_sw_hold",
                               help="Sell at the close on this day if no stop or target was hit.")
         a, b, c = st.columns(3)
-        capital = a.number_input("Dollars per trade", 100, 10_000_000, int(cfg["capital_per_trade"]), step=1000)
-        slip = b.number_input("Slippage, % each way", 0.0, 2.0, cfg["slippage"] * 100, step=0.05, format="%.2f",
+        capital = a.number_input("Dollars per trade", 100, 10_000_000, step=1000, key="bt_sw_capital")
+        slip = b.number_input("Slippage, % each way", 0.0, 2.0, step=0.05, format="%.2f", key="bt_sw_slip",
                               help="How much worse than the planned price you fill, buying and selling.")
-        fee = c.number_input("Commission per order, $", 0.0, 100.0, float(cfg["fee_per_trade"]), step=0.5)
-        run = st.form_submit_button("Run stock backtest", type="primary", width="stretch", disabled=not symbol)
+        fee = c.number_input("Commission per order, $", 0.0, 100.0, step=0.5, key="bt_sw_fee")
+        run = st.form_submit_button("Run swing backtest", type="primary", width="stretch", disabled=not symbol)
 
     if run:
         settings = dict(target=target, entry_window_days=int(window), max_hold_days=int(hold),
                         capital_per_trade=float(capital), slippage=slip / 100, fee_per_trade=float(fee))
-        st.session_state["bt_stock_settings"] = settings
         with st.spinner(f"Downloading 5 years of daily bars for {symbol} and checking the Buy rules on every day…"):
             data, signals = _signals(symbol, ema_short, ema_long)
             out = None if data is None else run_stock_backtest(data, signals, **settings)
@@ -59,7 +61,7 @@ def render(symbol, ema_short, ema_long):
 
     saved = st.session_state.get("bt_stock_result")
     if not saved:
-        st.info("Pick your settings and tap **Run stock backtest**. The first run for a ticker takes a little while; "
+        st.info("Pick your settings and tap **Run swing backtest**. The first run for a ticker takes a little while; "
                 "changing only the trade settings after that is quick.")
         _render_explainer()
         return

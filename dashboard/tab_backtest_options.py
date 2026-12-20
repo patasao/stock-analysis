@@ -2,7 +2,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from dashboard.components import score_banner
+from dashboard.components import init_widget_state, score_banner
 from dashboard.data import fetch_intraday_5m_history
 from dashboard.plotly_display import show_chart
 from dashboard.theme import is_dark_theme
@@ -36,25 +36,28 @@ def render(symbol):
         "Option prices are **estimated** from the stock move, not real option quotes."
     )
 
-    cfg = {**DEFAULTS, **st.session_state.get("bt_settings", {})}
+    init_widget_state({
+        "bt_op_tp": round(DEFAULTS["take_profit"] * 100), "bt_op_sl": round(DEFAULTS["stop_loss"] * 100),
+        "bt_op_hold": DEFAULTS["max_hold_bars"] * 5, "bt_op_per_day": DEFAULTS["max_trades_per_day"],
+        "bt_op_expiry": DEFAULTS["days_to_expiry"], "bt_op_strike": DEFAULTS["strike_offset"],
+        "bt_op_iv": round(DEFAULTS["iv"] * 100), "bt_op_slip": DEFAULTS["slippage"] * 100,
+    })
     with st.form("bt_form"):
         st.markdown(f"Ticker from the top bar: **{symbol or '—'}**")
         a, b, c, d = st.columns(4)
-        tp = a.number_input("Take profit, % of premium", 5, 500, round(cfg["take_profit"] * 100), step=5)
-        sl = b.number_input("Stop loss, % of premium", 5, 100, round(cfg["stop_loss"] * 100), step=5)
-        hold = c.number_input("Max hold, minutes", 5, 390, cfg["max_hold_bars"] * 5, step=5)
-        per_day = d.number_input("Max trades a day", 1, 20, cfg["max_trades_per_day"])
+        tp = a.number_input("Take profit, % of premium", 5, 500, step=5, key="bt_op_tp")
+        sl = b.number_input("Stop loss, % of premium", 5, 100, step=5, key="bt_op_sl")
+        hold = c.number_input("Max hold, minutes", 5, 390, step=5, key="bt_op_hold")
+        per_day = d.number_input("Max trades a day", 1, 20, key="bt_op_per_day")
         a, b, c, d = st.columns(4)
-        expiry = a.selectbox("Expiry", list(EXPIRY_OPTIONS), list(EXPIRY_OPTIONS).index(cfg["days_to_expiry"]),
-                             format_func=EXPIRY_OPTIONS.get)
-        strike = b.selectbox("Strike", list(STRIKE_OPTIONS), list(STRIKE_OPTIONS).index(cfg["strike_offset"]),
-                             format_func=STRIKE_OPTIONS.get)
+        expiry = a.selectbox("Expiry", list(EXPIRY_OPTIONS), format_func=EXPIRY_OPTIONS.get, key="bt_op_expiry")
+        strike = b.selectbox("Strike", list(STRIKE_OPTIONS), format_func=STRIKE_OPTIONS.get, key="bt_op_strike")
         iv = c.number_input(
-            "Implied volatility %", 5, 300, round(cfg["iv"] * 100), step=5,
+            "Implied volatility %", 5, 300, step=5, key="bt_op_iv",
             help="Use the IV your broker shows for this ticker's near-term options. Higher IV = pricier options.",
         )
         slip = d.number_input(
-            "Spread cost, % each way", 0.0, 20.0, cfg["slippage"] * 100, step=0.5,
+            "Spread cost, % each way", 0.0, 20.0, step=0.5, key="bt_op_slip",
             help="Buying at the ask and selling at the bid costs about half the bid-ask spread each way.",
         )
         run = st.form_submit_button("Run backtest", type="primary", width="stretch", disabled=not symbol)
@@ -65,7 +68,6 @@ def render(symbol):
             max_trades_per_day=int(per_day), days_to_expiry=expiry, strike_offset=strike,
             iv=iv / 100, slippage=slip / 100,
         )
-        st.session_state["bt_settings"] = settings
         with st.spinner(f"Downloading 60 days of 5-minute bars for {symbol}, SPY and QQQ, then replaying the signal…"):
             out = _run(symbol, tuple(sorted(settings.items())))
         st.session_state["bt_result"] = (symbol, out)
