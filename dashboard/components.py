@@ -67,3 +67,27 @@ def condition_checkbox(label, passed, value_text, help_key, key=None):
 def quality_warnings(warnings):
     for warning in warnings:
         st.warning(warning)
+
+
+def init_widget_state(defaults):
+    """Give keyed widgets their starting values through Session State.
+
+    Pass a widget its starting value this way, never as value=/index= read
+    from settings that change on submit: a changed value= makes Streamlit
+    treat it as a new widget, which drops what the user typed on the next
+    submit (the second run would silently reuse the first run's numbers).
+    """
+    for key, value in defaults.items():
+        st.session_state.setdefault(key, value)
+
+
+def keep_widget_state(prefixes):
+    """Re-save Session State keys that start with any of prefixes.
+
+    Streamlit drops a widget's value on any run that doesn't draw it. app.py
+    does this for whole tabs; a fragment that switches between views must do
+    it too, because a fragment rerun skips app.py.
+    """
+    for key in list(st.session_state.keys()):
+        if str(key).startswith(prefixes):
+            st.session_state[key] = st.session_state[key]
