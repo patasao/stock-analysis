@@ -31,7 +31,7 @@ A Streamlit dashboard for technical stock screening, setup scoring, market-regim
 All configuration (ticker, period, interval, Short/Long EMA Span) lives in one control bar at the top of the page — there is no sidebar. EMA spans are dropdown selects with common periods (5–50 for Short, 20–200 for Long); a fixed EMA 50 always appears too, even if the Long EMA Span dropdown is set elsewhere. Below the config bar, six tabs cover the workflow:
 
 - **📊 Overview** — price snapshot, entry/exit signal at a glance, price chart.
-- **🔍 Technicals** — full indicator/fundamentals/trade-plan/backtest breakdown, buy/sell score checklists, and an interactive multi-indicator chart (defaults to EMAs, RSI, and MACD).
+- **🔍 Technicals** — full indicator/fundamentals breakdown, 20-day drawdown and volatility, buy/sell score checklists, and an interactive multi-indicator chart (defaults to EMAs, RSI, and MACD).
 - **📋 Multi-Stock Analysis** — side-by-side comparison table for a custom ticker list.
 - **🌐 Market Regime Assessment** — major index trend, breadth proxy, volatility, rates, sector rotation, sector screening, and manual event-risk review.
 - **🎯 Options** — two views, switched with the buttons at the top of the tab:
@@ -39,7 +39,7 @@ All configuration (ticker, period, interval, Short/Long EMA Span) lives in one c
   - **🧮 Strategy Studio** — pick a strategy, set the stock price (or tap **Use last close** for the ticker in the top bar), IV and days to expiry, then edit the legs table. Use the scenario sliders for price, days from today and IV change, and open **Compare strategies** to overlay up to four others.
 - **🧪 Backtest** — two views:
   - **📈 Shares** — pick a trade style:
-    - **Swing** — tap **Run swing backtest** to test the Technicals Buy setup as share trades on the ticker in the top bar over about 5 years of daily bars. The first run for a ticker checks the rules on every day; after that, changing only the trade settings is quick.
+    - **Swing** — shows today's trade plan (entry, stop, TP1/TP2, R/R, final action, and the reasons when there is no plan) and the quick backtest check of past Buys, then tap **Run swing backtest** to test the Technicals Buy setup as share trades on the ticker in the top bar over about 5 years of daily bars. The first run for a ticker checks the rules on every day; after that, changing only the trade settings is quick.
     - **Day trade** — tap **Run day-trade backtest** to test the Day Trade Signal with the stock itself: a CALL buys shares and a PUT sells short (or is skipped for longs only), with take profit and stop loss as a % of the stock price, a max hold, and no overnight holds.
   - **⚡ Options** — tap **Run backtest** to test the Day Trade Signal checklist on the ticker in the top bar over ~60 days: win rate, total P/L per contract, worst drawdown, how often the stock moved the signal's way, and every trade. Runs only when you tap the button, and results are cached for an hour.
 
@@ -65,6 +65,7 @@ streamlit run app.py
 ## Project Structure
 
 - `app.py` - Thin entrypoint: page config, top configuration bar, tab layout.
+- `dashboard/trade_plan.py` - Today's trade plan and backtest check, shown on the Backtest tab.
 - `analysis_core.py` - Pure indicator, scoring, risk, data-quality, and backtest logic (fully unit-tested, no Streamlit dependency).
 - `test_analysis_core.py` - Unit tests for the reusable analysis engine.
 - `day_trade_core.py` - Pure Day Trade Options Signal scoring and 5-minute bar reads (VWAP, RSI, structure), no Streamlit dependency.

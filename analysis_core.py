@@ -400,6 +400,8 @@ def evaluate_strategy_row(data, idx=-1):
         "s8": s8, "s9": s9, "rs_market_50": rs_market_50, "rs_sector_50": rs_sector_50,
         "wide_candle": wide_candle,
         "structure_improving": structure_improving, "support_holds": support_holds,
+        "ema20_rising": bool(ema20_slope), "higher_highs": higher_highs, "higher_lows": higher_lows,
+        "pullback_level": pullback_level,
         "breakout_confirmed": breakout_confirmed, "pullback_setup": pullback_setup,
         "retest_setup": retest_setup, "extended": extended,
         "setup_type": setup_type, "setup_level": setup_level,
@@ -415,6 +417,41 @@ def evaluate_strategy_row(data, idx=-1):
         "risk_per_share": risk_per_share, "reward_per_share": reward_per_share,
         "reward_risk": rr_tp1,
     }
+
+
+def explain_missing_plan(sig):
+    """Plain reasons why the trade plan has no entry (N/A), in the order the rules check them.
+
+    Empty when there is a confirmed setup or a conditional watch plan.
+    """
+    if sig.get("suggested_entry") is not None or sig.get("watch_entry") is not None:
+        return []
+    reasons = []
+    price, ema20, atr = sig["curr_price"], sig["ema_20_val"], sig["atr_val"]
+    if not sig["structure_improving"]:
+        if price <= ema20:
+            reasons.append(f"Price is below the 20-day EMA ({ema20:,.2f}). The plan needs price above it.")
+        if not sig["ema20_rising"]:
+            reasons.append("The 20-day EMA is not rising over the last 5 days.")
+        if price > ema20 and sig["ema20_rising"] and not (sig["higher_highs"] or sig["higher_lows"]):
+            reasons.append("No higher high or higher low in the last 10 days, and price is below the 50-day EMA.")
+    score = sig["core_score"] + sig["supp_score"]
+    if score < 6:
+        reasons.append(f"Setup score is {score}/14; a watch plan needs at least 6.")
+    if sig["risk_fail_rsi"]:
+        reasons.append(f"RSI is {sig['rsi_val']:.0f}, above 75: too stretched to plan an entry.")
+    if sig["risk_fail_ema20"]:
+        reasons.append(f"Price is {sig['ema20_dist']:.0%} above the 20-day EMA (limit 10%): wait for a pullback.")
+    if sig["wide_candle"]:
+        reasons.append("The last bar's range is over 2x ATR: wait for a calmer bar.")
+    level = sig.get("pullback_level")
+    if level is None:
+        reasons.append("No support zone (20/50-day EMA or recent support) sits below the current price.")
+    elif atr > 0 and price - level > max(2.0 * atr, 0.08 * price):
+        reasons.append(f"Nearest support ({level:,.2f}) is more than 2 ATR below price: too far to plan a pullback entry.")
+    if not reasons:
+        reasons.append("The rules found no pullback, breakout or retest to plan from.")
+    return reasons
 
 
 def summarize_backtest(data):

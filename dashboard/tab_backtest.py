@@ -1,6 +1,6 @@
 import streamlit as st
 
-from dashboard import tab_backtest_day_shares, tab_backtest_options, tab_backtest_stock
+from dashboard import tab_backtest_day_shares, tab_backtest_options, tab_backtest_stock, trade_plan
 from dashboard.components import init_widget_state, keep_widget_state
 
 VIEWS = {
@@ -15,7 +15,7 @@ STYLES = {
 
 # A fragment: switching views, changing settings or running reruns only this tab.
 @st.fragment
-def render(symbol, ema_short, ema_long):
+def render(symbol, period, interval, ema_short, ema_long):
     keep_widget_state(("bt_",))  # settings of the views not shown this run
     st.subheader("Backtest")
     # Clicking the selected option clears it; keep a view selected instead.
@@ -35,6 +35,9 @@ def render(symbol, ema_short, ema_long):
              "buying on CALL and shorting on PUT, and never holds overnight.",
     )
     if style == "swing":
+        with st.container(border=True):
+            trade_plan.render(symbol, period, interval, ema_short, ema_long)
+        st.markdown("#### Full swing backtest")
         tab_backtest_stock.render(symbol, ema_short, ema_long)
     else:
         tab_backtest_day_shares.render(symbol)
