@@ -4,6 +4,7 @@ import streamlit as st
 
 from dashboard.components import score_banner
 from dashboard.data import get_daily_backtest_data
+from dashboard.plotly_display import show_chart
 from dashboard.theme import is_dark_theme
 from stock_backtest import DEFAULTS, TARGETS, WARMUP_BARS, run_stock_backtest, scan_buy_signals, verdict
 
@@ -99,7 +100,7 @@ def _render_result(symbol, out):
 
     a, b = st.columns([3, 2], gap="medium")
     with a:
-        st.plotly_chart(_price_chart(close, trades), width="stretch")
+        show_chart(_price_chart(close, trades))
     with b:
         m = st.columns(2)
         m[0].metric("Average R", f"{s['avg_r']:+.2f}R",

@@ -4,6 +4,7 @@ import streamlit as st
 
 from dashboard.components import score_banner
 from dashboard.data import fetch_intraday_5m_history
+from dashboard.plotly_display import show_chart
 from dashboard.theme import is_dark_theme
 from day_trade_backtest import SHARE_DEFAULTS, run_backtest, verdict
 
@@ -112,7 +113,7 @@ def _render_result(symbol, out):
         fig.update_layout(title="Running P/L, trade by trade", xaxis_title="Trade number", yaxis_title="$",
                           height=320, margin=dict(l=10, r=10, t=40, b=10),
                           template="plotly_dark" if is_dark_theme() else "plotly_white")
-        st.plotly_chart(fig, width="stretch")
+        show_chart(fig)
     with b:
         st.markdown("**By side**")
         st.dataframe(pd.DataFrame([

@@ -3,6 +3,7 @@ import streamlit as st
 from dashboard.charts import build_overview_chart
 from dashboard.components import ENTRY_LEVEL_TONE, EXIT_LEVEL_TONE, TONE_BADGE_COLOR, quality_warnings
 from dashboard.data import get_analysis
+from dashboard.plotly_display import show_chart
 from dashboard.theme import is_dark_theme
 
 
@@ -46,4 +47,4 @@ def render(symbol, period, interval, ema_short, ema_long):
 
     chart_currency = "THB" if symbol.upper().endswith(".BK") else "USD"
     fig = build_overview_chart(data, symbol, ema_short, ema_long, dark=is_dark_theme(), currency=chart_currency)
-    st.plotly_chart(fig, use_container_width=True)
+    show_chart(fig)
