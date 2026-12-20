@@ -3,6 +3,7 @@ import streamlit as st
 from dashboard.charts import build_overview_chart
 from dashboard.components import quality_warnings
 from dashboard.data import get_analysis
+from dashboard.plotly_display import show_chart
 from dashboard.theme import is_dark_theme
 
 INDEXES = [
@@ -39,4 +40,4 @@ def render(period, interval, ema_short, ema_long):
             col4.metric("Trend (EMA)", analysis['trend'], analysis['trend_detail'])
 
             fig = build_overview_chart(data, symbol, ema_short, ema_long, dark=dark)
-            st.plotly_chart(fig, use_container_width=True)
+            show_chart(fig)

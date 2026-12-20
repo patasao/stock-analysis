@@ -5,6 +5,7 @@ import streamlit as st
 
 import option_studio_core as osc
 from dashboard.data import fetch_daily_bars
+from dashboard.plotly_display import show_chart
 from dashboard.theme import is_dark_theme
 
 TYPE_LABEL = {"call": "Call", "put": "Put", "stock": "Stock"}
@@ -313,7 +314,7 @@ def _render_payoff(legs, grid, spot, stats, sc_price, sc_days, sc_iv, rate):
         legend=dict(orientation="h", yanchor="bottom", y=1.02, x=1, xanchor="right"),
         margin=dict(l=10, r=10, t=60, b=10), template="plotly_dark" if dark else "plotly_white",
     )
-    st.plotly_chart(fig, width="stretch")
+    show_chart(fig)
 
 
 def _render_greek_chart(legs, grid, spot, sc_days, sc_iv, rate):
@@ -327,7 +328,7 @@ def _render_greek_chart(legs, grid, spot, sc_days, sc_iv, rate):
     fig.update_layout(height=300, margin=dict(l=10, r=10, t=30, b=10), xaxis_tickprefix="$",
                       title=f"{GREEK_INFO[choice][0]} on day {sc_days:.0f}",
                       template="plotly_dark" if is_dark_theme() else "plotly_white")
-    st.plotly_chart(fig, width="stretch")
+    show_chart(fig)
     st.caption(GREEK_INFO[choice][1])
 
 
@@ -389,7 +390,7 @@ def _render_compare(legs, spot, rate):
                           margin=dict(l=10, r=10, t=50, b=10),
                           legend=dict(orientation="h", yanchor="bottom", y=1.02, x=1, xanchor="right"),
                           template="plotly_dark" if is_dark_theme() else "plotly_white")
-        st.plotly_chart(fig, width="stretch")
+        show_chart(fig)
         st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
 
 
