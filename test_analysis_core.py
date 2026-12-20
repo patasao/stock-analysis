@@ -6,6 +6,7 @@ from analysis_core import (
     calculate_indicators,
     evaluate_strategy_row,
     inspect_data_quality,
+    explain_missing_plan,
     summarize_backtest,
 )
 
@@ -83,6 +84,26 @@ class AnalysisCoreTests(unittest.TestCase):
             self.assertIn("by_level", summary)
             self.assertIn("stop_hit_rate_20d", summary)
             self.assertIn("tp1_hit_rate_20d", summary)
+
+
+class ExplainMissingPlanTests(unittest.TestCase):
+    def test_empty_when_a_plan_exists_and_reasons_when_not(self):
+        df = calculate_indicators(make_ohlcv(rows=400))
+        seen_reason = False
+        for idx in range(260, 400, 5):
+            sig = evaluate_strategy_row(df, idx)
+            reasons = explain_missing_plan(sig)
+            if sig["suggested_entry"] is not None or sig["watch_entry"] is not None:
+                self.assertEqual(reasons, [])
+            else:
+                self.assertTrue(reasons)
+                seen_reason = True
+        falling = make_ohlcv(rows=320)
+        falling[["Open", "High", "Low", "Close"]] = falling[["Open", "High", "Low", "Close"]].iloc[::-1].values
+        sig = evaluate_strategy_row(calculate_indicators(falling))
+        reasons = explain_missing_plan(sig)
+        self.assertTrue(any("below the 20-day EMA" in r or "not rising" in r for r in reasons), reasons)
+        self.assertTrue(seen_reason or reasons)
 
 
 if __name__ == "__main__":

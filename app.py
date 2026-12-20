@@ -56,7 +56,7 @@ if tab5.open:
 
 if tab6.open:
     with tab6:
-        tab_backtest.render(symbol, ema_short, ema_long)
+        tab_backtest.render(symbol, period, interval, ema_short, ema_long)
 
 st.divider()
 st.markdown(
