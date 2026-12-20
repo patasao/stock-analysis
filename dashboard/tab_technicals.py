@@ -6,6 +6,7 @@ from dashboard.charts import build_multi_indicator_chart, build_volatility_scale
 from dashboard.components import ENTRY_LEVEL_TONE, EXIT_LEVEL_TONE, condition_checkbox, quality_warnings, score_banner
 from dashboard.data import SET_SECTOR_PROXY_STOCKS, get_analysis, get_fundamental_snapshot, get_market_regime, get_relative_strength, get_thai_market_context
 from dashboard.help_text import TECH_HELP
+from dashboard.plotly_display import show_chart
 from dashboard.theme import is_dark_theme
 
 
@@ -219,7 +220,7 @@ def render(symbol, period, interval, ema_short, ema_long):
         if vol_fig is None:
             st.warning("Volatility scale data unavailable.")
         else:
-            st.plotly_chart(vol_fig, use_container_width=True, config={"displayModeBar": False})
+            show_chart(vol_fig, config={"displayModeBar": False})
 
     with st.container(border=True):
         buy_col, sell_col = st.columns(2)
@@ -300,4 +301,4 @@ def render(symbol, period, interval, ema_short, ema_long):
         )
 
         fig_multi = build_multi_indicator_chart(data, selected_indicators, ema_short=ema_short, ema_long=ema_long, dark=is_dark_theme(), currency="THB" if is_thai else "USD")
-        st.plotly_chart(fig_multi, use_container_width=True)
+        show_chart(fig_multi)
