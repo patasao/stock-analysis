@@ -62,18 +62,27 @@ def get_analysis(symbol, period, interval, ema_short, ema_long):
     analysis["quality_warnings"] = inspect_data_quality(data, symbol)
     # Backtests always use daily regular-session bars, regardless of the
     # presentation interval selected for the technical chart.
-    daily_data = fetch_stock_data(symbol, "5y", "1d")
-    if daily_data is not None and len(daily_data) >= 2:
-        daily_benchmarks = get_relative_benchmark_history(symbol)
-        if not daily_benchmarks.empty:
-            for column in ["Benchmark_Market_Close", "Benchmark_Sector_Close"]:
-                if column in daily_benchmarks:
-                    daily_data[column] = daily_benchmarks[column].reindex(daily_data.index, method="ffill")
-        daily_data = calculate_indicators(daily_data, ema_short, ema_long)
+    daily_data = get_daily_backtest_data(symbol, ema_short, ema_long)
+    if daily_data is not None:
         analysis["backtest"] = summarize_backtest(daily_data)
     else:
         analysis["backtest"] = {"entry_count": 0, "message": "Daily history unavailable for the current-rule backtest."}
     return analysis
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def get_daily_backtest_data(symbol, ema_short, ema_long):
+    """5 years of daily bars with indicators and benchmark closes, as the Buy rules need them."""
+    daily_data = fetch_stock_data(symbol, "5y", "1d")
+    if daily_data is None or len(daily_data) < 2:
+        return None
+    daily_data = daily_data.copy()
+    daily_benchmarks = get_relative_benchmark_history(symbol)
+    if not daily_benchmarks.empty:
+        for column in ["Benchmark_Market_Close", "Benchmark_Sector_Close"]:
+            if column in daily_benchmarks:
+                daily_data[column] = daily_benchmarks[column].reindex(daily_data.index, method="ffill")
+    return calculate_indicators(daily_data, ema_short, ema_long)
 
 
 @st.cache_data(ttl=86400)
