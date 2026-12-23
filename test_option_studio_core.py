@@ -2,6 +2,7 @@ import math
 import unittest
 
 import numpy as np
+import pandas as pd
 
 import option_studio_core as osc
 
@@ -97,6 +98,22 @@ class PositionTests(unittest.TestCase):
     def test_strike_rounding(self):
         self.assertEqual(osc.round_strike(103.4, 100), 102.5)
         self.assertEqual(osc.round_strike(12.3, 12), 12.5)
+
+    def test_price_grid_stretches_to_include_a_far_price(self):
+        self.assertAlmostEqual(osc.price_grid(100, 0.4, include=120)[-1], 140)
+        for price in (0.01, 5, 300, 50000):
+            grid = osc.price_grid(100, 0.4, include=price)
+            self.assertTrue(grid[0] <= price <= grid[-1])
+            self.assertLessEqual(len(grid), 4010)
+
+    def test_last_completed_close_skips_a_session_in_progress(self):
+        bars = pd.DataFrame({"Close": [100.0, 110.0]}, index=pd.to_datetime(["2026-12-21", "2026-12-22"]))
+        tz = "America/New_York"
+        self.assertEqual(osc.last_completed_close(bars, pd.Timestamp("2026-12-22 11:00", tz=tz)), 100.0)
+        self.assertEqual(osc.last_completed_close(bars, pd.Timestamp("2026-12-22 16:05", tz=tz)), 110.0)
+        self.assertEqual(osc.last_completed_close(bars, pd.Timestamp("2026-12-23 09:00", tz=tz)), 110.0)
+        self.assertIsNone(osc.last_completed_close(None, pd.Timestamp("2026-12-23", tz=tz)))
+        self.assertIsNone(osc.last_completed_close(bars.iloc[1:], pd.Timestamp("2026-12-22 11:00", tz=tz)))
 
 
 if __name__ == "__main__":

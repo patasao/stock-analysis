@@ -36,7 +36,7 @@ All configuration (ticker, period, interval, Short/Long EMA Span) lives in one c
 - **🌐 Market Regime Assessment** — major index trend, breadth proxy, volatility, rates, sector rotation, sector screening, and manual event-risk review.
 - **🎯 Options** — two views, switched with the buttons at the top of the tab:
   - **⚡ Day Trade Signal** — tap **Get day bias** first to see whether today favors calls, puts or neither. Below it, the 5-minute input form times the entry and flags a signal that goes against the day bias. The 5-minute form is for short-dated options: fill in the chart readings, then tap **Score signal** to get CALL / PUT / SKIP from intraday trend and RSI. Optional Yahoo 5-minute prefill for the ticker in the top bar.
-  - **🧮 Strategy Studio** — pick a strategy, set the stock price (or tap **Use last close** for the ticker in the top bar), IV and days to expiry, then edit the legs table. Use the scenario sliders for price, days from today and IV change, and open **Compare strategies** to overlay up to four others.
+  - **🧮 Strategy Studio** — pick a strategy, set the stock price (or tap **Use last close** for the ticker in the top bar), IV and days to expiry, then edit the legs table. In **Try a scenario**, type a stock price (its % change from the last close shows below) and use the sliders for days from today and IV change, and open **Compare strategies** to overlay up to four others.
 - **🧪 Backtest** — two views:
   - **📈 Shares** — pick a trade style:
     - **Swing** — shows today's trade plan (entry, stop, TP1/TP2, R/R, final action, and the reasons when there is no plan) and the quick backtest check of past Buys, then tap **Run swing backtest** to test the Technicals Buy setup as share trades on the ticker in the top bar over about 5 years of daily bars. The first run for a ticker checks the rules on every day; after that, changing only the trade settings is quick.
@@ -85,7 +85,7 @@ streamlit run app.py
   - `tab_options.py` - The Options tab: switches between the Day Trade Signal and the Strategy Studio.
   - `tab_backtest.py` - The Backtest tab: switches between the swing, day-share and day-option backtests (`tab_backtest_stock.py`, `tab_backtest_day_shares.py`, `tab_backtest_options.py`).
   - `tab_day_trade.py` - Day Trade Options Signal input form and result panel.
-  - `tab_option_studio.py` - Option Studio: strategy picker, legs editor, scenario sliders, payoff and Greek charts, P/L table and strategy comparison.
+  - `tab_option_studio.py` - Option Studio: strategy picker, legs editor, scenario inputs, payoff and Greek charts, P/L table and strategy comparison.
   - `theme.py` - Detects the active Streamlit light/dark theme for chart styling.
   - `components.py` - Shared UI pieces: the color-coded score banner, condition checklist, and tone-to-color maps.
   - `help_text.py` - Tooltip copy shown throughout the app.
