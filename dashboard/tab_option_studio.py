@@ -79,6 +79,14 @@ def _last_close(symbol):
     return round(float(bars["Close"].iloc[-1]), 2)
 
 
+def _completed_close(symbol):
+    """Close of the last finished session, so it isn't today's live price while the market is open."""
+    if not symbol:
+        return None
+    tz, close_time = ("Asia/Bangkok", "16:40") if symbol.upper().endswith(".BK") else ("America/New_York", "16:00")
+    return osc.last_completed_close(fetch_daily_bars(symbol), pd.Timestamp.now(tz=tz), close_time)
+
+
 def _load_template():
     """Rebuild the legs table from the chosen template, spot, IV and days."""
     s = st.session_state
@@ -205,20 +213,23 @@ def render(symbol):
 
     # ---- scenario
     expiry = stats["expiry_days"]
-    lo, hi = round(spot * 0.5, 2), round(spot * 1.5, 2)
-    if not lo <= s.get("os_price", spot) <= hi:
+    if "os_price" not in s:
         s["os_price"] = spot
     if s.get("os_days", 0) > expiry:
         s["os_days"] = expiry
     with st.container(border=True):
         st.markdown("**Try a scenario**")
         a, b, c = st.columns(3)
-        a.slider("Stock price", lo, hi, step=max(round(spot / 500, 2), 0.01), key="os_price")
+        # value=None makes a cleared box come back empty (= today's price) instead of jumping to the minimum.
+        a.number_input("Stock price", min_value=0.01, value=None, step=1.0 if spot >= 20 else 0.1, format="%.2f",
+                       key="os_price", placeholder=f"{spot:.2f}")
+        sc_price = spot if s["os_price"] is None else float(s["os_price"])
+        a.markdown(_change_text(sc_price, spot, s.get("os_symbol")))
         b.slider("Days from today", 0, int(expiry), key="os_days",
                  help=f"The first option expires in {expiry} days.")
         c.slider("IV change, points", -50, 100, key="os_iv_shift",
                  help="Add to every leg's IV, e.g. -10 for the IV drop after earnings.")
-        sc_price, sc_days, sc_iv = float(s["os_price"]), float(s["os_days"]), s["os_iv_shift"] / 100
+        sc_days, sc_iv = float(s["os_days"]), s["os_iv_shift"] / 100
         sc_pnl = float(osc.position_pnl(legs, [sc_price], sc_days, sc_iv, rate)[0])
         sc_greeks = {k: float(v[0]) for k, v in osc.position_greeks(legs, [sc_price], sc_days, sc_iv, rate).items()}
         m = st.columns(5)
@@ -229,7 +240,7 @@ def render(symbol):
             col.metric(GREEK_INFO[key][0], _greek_fmt(key, sc_greeks[key]), help=GREEK_INFO[key][1])
 
     # ---- charts
-    grid = osc.price_grid(spot, 0.4 if expiry > 20 else 0.25)
+    grid = osc.price_grid(spot, 0.4 if expiry > 20 else 0.25, include=sc_price)
     _render_payoff(legs, grid, spot, stats, sc_price, sc_days, sc_iv, rate)
 
     left, right = st.columns([3, 2], gap="medium")
@@ -241,6 +252,15 @@ def render(symbol):
     _render_pnl_table(legs, spot, expiry, sc_iv, rate)
     _render_compare(legs, spot, rate)
     _render_explainer()
+
+
+def _change_text(price, spot, symbol):
+    """Scenario price's % change from the ticker's last close, or from the price above if there is none."""
+    close = _completed_close(symbol)
+    base, label = (close, f"{symbol} last close") if close else (spot, "the stock price above")
+    pct = round((price / base - 1) * 100, 2) + 0.0
+    color = "green" if pct > 0 else ("red" if pct < 0 else "gray")
+    return f":{color}[**{pct:+,.2f}%**] from {label} (\\${base:,.2f})"
 
 
 def _render_metrics(stats):

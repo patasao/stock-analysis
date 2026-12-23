@@ -17,6 +17,7 @@ A leg is a dict:
 import math
 
 import numpy as np
+import pandas as pd
 
 MULTIPLIER = 100
 DAYS_PER_YEAR = 365.0
@@ -140,9 +141,29 @@ def net_premium(legs):
 
 # ---------------------------------------------------------------- analysis
 
-def price_grid(spot, width=0.5, points=401):
+def price_grid(spot, width=0.5, points=401, include=None):
+    """Evenly spaced prices around spot, stretched to cover `include` when it falls outside."""
     low, high = max(spot * (1 - width), 0.01), spot * (1 + width)
+    if include is not None and not low <= include <= high:
+        step = (high - low) / (points - 1)
+        low, high = max(min(low, include * 0.95), 0.01), max(high, include * 1.05)
+        points = min(int(np.ceil((high - low) / step)) + 1, points * 10)
     return np.linspace(low, high, points)
+
+
+def last_completed_close(bars, now, close_time="16:00"):
+    """Latest daily close, skipping today's bar while the session is still open.
+
+    `now` is the current time in the exchange's timezone.
+    """
+    if bars is None or bars.empty:
+        return None
+    now = pd.Timestamp(now)
+    in_progress = (pd.Timestamp(bars.index[-1]).date() == now.date()
+                   and now.time() < pd.Timestamp(close_time).time())
+    if in_progress:
+        bars = bars.iloc[:-1]
+    return None if bars.empty else round(float(bars["Close"].iloc[-1]), 2)
 
 
 def breakevens(prices, pnl):
